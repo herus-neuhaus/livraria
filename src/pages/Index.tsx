@@ -1,12 +1,35 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState } from 'react';
+import { Sidebar } from '@/components/Sidebar';
+import { Dashboard } from '@/components/Dashboard';
+import { Books } from '@/components/Books';
+import { Clients } from '@/components/Clients';
+import { Loans } from '@/components/Loans';
+import { Reports } from '@/components/Reports';
 
 const Index = () => {
+  const [activeSection, setActiveSection] = useState('dashboard');
+
+  const renderContent = () => {
+    switch (activeSection) {
+      case 'books':
+        return <Books />;
+      case 'clients':
+        return <Clients />;
+      case 'loans':
+        return <Loans />;
+      case 'reports':
+        return <Reports />;
+      default:
+        return <Dashboard />;
+    }
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
+    <div className="min-h-screen bg-background dark">
+      <Sidebar activeSection={activeSection} onSectionChange={setActiveSection} />
+      <main className="md:ml-64 min-h-screen">
+        {renderContent()}
+      </main>
     </div>
   );
 };
