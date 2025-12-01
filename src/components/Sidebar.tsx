@@ -49,10 +49,10 @@ export const Sidebar = ({ activeSection, onSectionChange }: SidebarProps) => {
           {/* Header */}
           <div className="p-6 border-b border-border">
             <h1 className="text-xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-              📚 LibrarySystem
+              📚 Cabana Literaria
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Sistema de Controle
+              Sistema de Controle de Livros
             </p>
           </div>
 

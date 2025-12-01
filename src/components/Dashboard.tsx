@@ -8,15 +8,19 @@ interface DashboardStats {
   totalBooks: number;
   totalClients: number;
   activeLoans: number;
-  totalCredits: number;
+  totalBooksAvailable: number;
 }
 
-export const Dashboard = () => {
+interface DashboardProps {
+  onSectionChange: (section: string) => void;
+}
+
+export const Dashboard = ({ onSectionChange }: DashboardProps) => {
   const [stats, setStats] = useState<DashboardStats>({
     totalBooks: 0,
     totalClients: 0,
     activeLoans: 0,
-    totalCredits: 0
+    totalBooksAvailable: 0
   });
   const [loading, setLoading] = useState(true);
 
@@ -29,14 +33,14 @@ export const Dashboard = () => {
           getLoans()
         ]);
 
-        const activeLoans = loans.filter(loan => !loan.data_devolucao).length;
-        const totalCredits = clients.reduce((sum, client) => sum + client.creditos, 0);
+        const activeLoans = loans.filter(loan => !loan.devolvido).length;
+        const totalBooksAvailable = books.filter(book => book.disponivel && book.quantidade > 0).length;
 
         setStats({
           totalBooks: books.length,
           totalClients: clients.length,
           activeLoans,
-          totalCredits
+          totalBooksAvailable
         });
       } catch (error) {
         console.error('Erro ao carregar estatísticas:', error);
@@ -68,12 +72,31 @@ export const Dashboard = () => {
       color: 'text-warning'
     },
     {
-      title: 'Total de Créditos',
-      value: stats.totalCredits,
+      title: 'Livros Disponíveis',
+      value: stats.totalBooksAvailable,
       icon: TrendingUp,
       color: 'text-success'
     }
   ];
+
+  const handleQuickAction = (action: string) => {
+    switch (action) {
+      case 'novo-livro':
+        onSectionChange('books');
+        break;
+      case 'novo-cliente':
+        onSectionChange('clients');
+        break;
+      case 'emprestimo':
+        onSectionChange('loans');
+        break;
+      case 'relatorios':
+        onSectionChange('reports');
+        break;
+      default:
+        break;
+    }
+  };
 
   if (loading) {
     return (
@@ -126,19 +149,31 @@ export const Dashboard = () => {
         <Card className="p-6">
           <h3 className="text-lg font-semibold mb-4">Ações Rápidas</h3>
           <div className="grid grid-cols-2 gap-4">
-            <button className="p-4 bg-gradient-primary rounded-lg text-primary-foreground hover:opacity-90 transition-opacity">
+            <button 
+              onClick={() => handleQuickAction('novo-livro')}
+              className="p-4 bg-gradient-primary rounded-lg text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+            >
               <BookOpen className="h-6 w-6 mx-auto mb-2" />
               <span className="text-sm font-medium">Novo Livro</span>
             </button>
-            <button className="p-4 bg-gradient-accent rounded-lg text-primary-foreground hover:opacity-90 transition-opacity">
+            <button 
+              onClick={() => handleQuickAction('novo-cliente')}
+              className="p-4 bg-gradient-accent rounded-lg text-primary-foreground hover:opacity-90 transition-opacity cursor-pointer"
+            >
               <Users className="h-6 w-6 mx-auto mb-2" />
               <span className="text-sm font-medium">Novo Cliente</span>
             </button>
-            <button className="p-4 bg-gradient-secondary rounded-lg text-foreground hover:opacity-90 transition-opacity">
+            <button 
+              onClick={() => handleQuickAction('emprestimo')}
+              className="p-4 bg-gradient-secondary rounded-lg text-foreground hover:opacity-90 transition-opacity cursor-pointer"
+            >
               <FileText className="h-6 w-6 mx-auto mb-2" />
               <span className="text-sm font-medium">Empréstimo</span>
             </button>
-            <button className="p-4 bg-gradient-secondary rounded-lg text-foreground hover:opacity-90 transition-opacity">
+            <button 
+              onClick={() => handleQuickAction('relatorios')}
+              className="p-4 bg-gradient-secondary rounded-lg text-foreground hover:opacity-90 transition-opacity cursor-pointer"
+            >
               <TrendingUp className="h-6 w-6 mx-auto mb-2" />
               <span className="text-sm font-medium">Relatórios</span>
             </button>
@@ -155,9 +190,9 @@ export const Dashboard = () => {
               </span>
             </div>
             <div className="flex justify-between items-center p-3 bg-secondary rounded-lg">
-              <span className="text-sm font-medium">Créditos por Cliente</span>
+              <span className="text-sm font-medium">Livros Disponíveis</span>
               <span className="text-sm font-bold text-info">
-                {stats.totalClients > 0 ? Math.round(stats.totalCredits / stats.totalClients) : 0}
+                {stats.totalBooks > 0 ? Math.round((stats.totalBooksAvailable / stats.totalBooks) * 100) : 0}%
               </span>
             </div>
             <div className="flex justify-between items-center p-3 bg-secondary rounded-lg">

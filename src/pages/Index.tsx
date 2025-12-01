@@ -20,7 +20,7 @@ const Index = () => {
       case 'reports':
         return <Reports />;
       default:
-        return <Dashboard />;
+        return <Dashboard onSectionChange={setActiveSection} />;
     }
   };
 

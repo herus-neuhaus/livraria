@@ -2,9 +2,10 @@ export interface Book {
   id: number;
   titulo: string;
   autor: string;
-  preco: number;
+  isbn: string;
+  anoPublicacao: number;
   quantidade: number;
-  creditos: number; // calculado automaticamente como metade do preço
+  disponivel: boolean;
 }
 
 export interface Client {
@@ -12,36 +13,40 @@ export interface Client {
   nome: string;
   email: string;
   telefone: string;
-  creditos: number; // saldo de créditos que o cliente possui
-  limite_creditos: number; // máximo de créditos que o cliente pode gastar
+  endereco: string;
 }
 
 export interface Loan {
   id: number;
-  id_cliente: number;
-  id_livro: number;
-  data_emprestimo: string;
-  data_devolucao: string | null;
-  cliente?: Client;
-  livro?: Book;
+  livro_id: number;
+  cliente_id: number;
+  dataEmprestimo: string;
+  dataDevolucaoPrevista: string;
+  dataDevolucaoReal?: string;
+  devolvido: boolean;
+  livro_titulo?: string;
+  cliente_nome?: string;
 }
 
 export interface NewBook {
   titulo: string;
   autor: string;
-  preco: number;
+  isbn: string;
+  anoPublicacao: number;
   quantidade: number;
+  disponivel?: boolean;
 }
 
 export interface NewClient {
   nome: string;
   email: string;
   telefone: string;
-  creditos: number;
-  limite_creditos: number;
+  endereco: string;
 }
 
 export interface NewLoan {
-  id_cliente: number;
-  id_livro: number;
+  livro_id: number;
+  cliente_id: number;
+  dataEmprestimo?: string;
+  dataDevolucaoPrevista: string;
 }

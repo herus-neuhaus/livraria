@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,105 @@ import { Book, NewBook } from '@/types/library';
 import { getBooks, createBook, updateBook, deleteBook } from '@/services/api';
 import { Plus, Edit, Trash2, BookOpen, Search } from 'lucide-react';
 
+// Componente do formulário separado para evitar recriações
+const BookForm = ({ 
+  formData, 
+  setFormData, 
+  onSubmit, 
+  onCancel, 
+  isEditing 
+}: {
+  formData: NewBook;
+  setFormData: (data: NewBook) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onCancel: () => void;
+  isEditing: boolean;
+}) => (
+  <form onSubmit={onSubmit} className="space-y-4">
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="titulo">Título</Label>
+        <Input
+          id="titulo"
+          value={formData.titulo}
+          onChange={(e) => setFormData({ ...formData, titulo: e.target.value })}
+          required
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="autor">Autor</Label>
+        <Input
+          id="autor"
+          value={formData.autor}
+          onChange={(e) => setFormData({ ...formData, autor: e.target.value })}
+          required
+        />
+      </div>
+    </div>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="isbn">ISBN</Label>
+        <Input
+          id="isbn"
+          value={formData.isbn}
+          onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
+          required
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="anoPublicacao">Ano de Publicação</Label>
+        <Input
+          id="anoPublicacao"
+          type="number"
+          min="1900"
+          max={new Date().getFullYear() + 1}
+          value={formData.anoPublicacao}
+          onChange={(e) => setFormData({ ...formData, anoPublicacao: parseInt(e.target.value) || new Date().getFullYear() })}
+          required
+        />
+      </div>
+    </div>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="quantidade">Quantidade</Label>
+        <Input
+          id="quantidade"
+          type="number"
+          min="0"
+          value={formData.quantidade}
+          onChange={(e) => setFormData({ ...formData, quantidade: parseInt(e.target.value) || 0 })}
+          required
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="disponivel">Disponível</Label>
+        <select
+          id="disponivel"
+          value={formData.disponivel ? 'true' : 'false'}
+          onChange={(e) => setFormData({ ...formData, disponivel: e.target.value === 'true' })}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          required
+        >
+          <option value="true">Sim</option>
+          <option value="false">Não</option>
+        </select>
+      </div>
+    </div>
+    <div className="flex justify-end space-x-2 pt-4">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onCancel}
+      >
+        Cancelar
+      </Button>
+      <Button type="submit">
+        {isEditing ? 'Atualizar' : 'Criar'} Livro
+      </Button>
+    </div>
+  </form>
+);
+
 export const Books = () => {
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
@@ -18,8 +117,10 @@ export const Books = () => {
   const [formData, setFormData] = useState<NewBook>({
     titulo: '',
     autor: '',
-    preco: 0,
-    quantidade: 0
+    isbn: '',
+    anoPublicacao: new Date().getFullYear(),
+    quantidade: 1,
+    disponivel: true
   });
   const { toast } = useToast();
 
@@ -27,7 +128,7 @@ export const Books = () => {
     loadBooks();
   }, []);
 
-  const loadBooks = async () => {
+  const loadBooks = useCallback(async () => {
     try {
       setLoading(true);
       const data = await getBooks();
@@ -41,9 +142,9 @@ export const Books = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       if (editingBook) {
@@ -60,7 +161,7 @@ export const Books = () => {
         });
       }
       
-      setFormData({ titulo: '', autor: '', preco: 0, quantidade: 0 });
+      setFormData({ titulo: '', autor: '', isbn: '', anoPublicacao: new Date().getFullYear(), quantidade: 1, disponivel: true });
       setEditingBook(null);
       setIsCreateDialogOpen(false);
       loadBooks();
@@ -71,9 +172,9 @@ export const Books = () => {
         variant: "destructive"
       });
     }
-  };
+  }, [editingBook, formData, toast, loadBooks]);
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = useCallback(async (id: number) => {
     if (confirm('Tem certeza que deseja excluir este livro?')) {
       try {
         await deleteBook(id);
@@ -90,86 +191,31 @@ export const Books = () => {
         });
       }
     }
-  };
+  }, [toast, loadBooks]);
 
-  const handleEdit = (book: Book) => {
+  const handleEdit = useCallback((book: Book) => {
     setEditingBook(book);
     setFormData({
       titulo: book.titulo,
       autor: book.autor,
-      preco: book.preco,
-      quantidade: book.quantidade
+      isbn: book.isbn,
+      anoPublicacao: book.anoPublicacao,
+      quantidade: book.quantidade,
+      disponivel: book.disponivel
     });
     setIsCreateDialogOpen(true);
-  };
+  }, []);
+
+  const handleCancel = useCallback(() => {
+    setIsCreateDialogOpen(false);
+    setEditingBook(null);
+    setFormData({ titulo: '', autor: '', isbn: '', anoPublicacao: new Date().getFullYear(), quantidade: 1, disponivel: true });
+  }, []);
 
   const filteredBooks = books.filter(book =>
     book.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    book.autor.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const BookForm = () => (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="titulo">Título</Label>
-          <Input
-            id="titulo"
-            value={formData.titulo}
-            onChange={(e) => setFormData({ ...formData, titulo: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="autor">Autor</Label>
-          <Input
-            id="autor"
-            value={formData.autor}
-            onChange={(e) => setFormData({ ...formData, autor: e.target.value })}
-            required
-          />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="preco">Preço (R$)</Label>
-          <Input
-            id="preco"
-            type="number"
-            step="0.01"
-            value={formData.preco}
-            onChange={(e) => setFormData({ ...formData, preco: parseFloat(e.target.value) || 0 })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="quantidade">Quantidade</Label>
-          <Input
-            id="quantidade"
-            type="number"
-            value={formData.quantidade}
-            onChange={(e) => setFormData({ ...formData, quantidade: parseInt(e.target.value) || 0 })}
-            required
-          />
-        </div>
-      </div>
-      <div className="flex justify-end space-x-2 pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setIsCreateDialogOpen(false);
-            setEditingBook(null);
-            setFormData({ titulo: '', autor: '', preco: 0, quantidade: 0 });
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button type="submit">
-          {editingBook ? 'Atualizar' : 'Criar'} Livro
-        </Button>
-      </div>
-    </form>
+    book.autor.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    book.isbn.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -194,7 +240,13 @@ export const Books = () => {
                 {editingBook ? 'Editar Livro' : 'Criar Novo Livro'}
               </DialogTitle>
             </DialogHeader>
-            <BookForm />
+            <BookForm
+              formData={formData}
+              setFormData={setFormData}
+              onSubmit={handleSubmit}
+              onCancel={handleCancel}
+              isEditing={!!editingBook}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -202,7 +254,7 @@ export const Books = () => {
       <div className="flex items-center space-x-2">
         <Search className="h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Buscar por título ou autor..."
+          placeholder="Buscar por título, autor ou ISBN..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="max-w-sm"
@@ -237,17 +289,23 @@ export const Books = () => {
               
               <div className="space-y-2 mb-4">
                 <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">Preço:</span>
-                  <span className="font-medium">R$ {book.preco.toFixed(2)}</span>
+                  <span className="text-sm text-muted-foreground">ISBN:</span>
+                  <span className="font-medium font-mono text-sm">{book.isbn}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">Créditos:</span>
-                  <span className="font-medium text-primary">{book.creditos}</span>
+                  <span className="text-sm text-muted-foreground">Ano:</span>
+                  <span className="font-medium">{book.anoPublicacao}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm text-muted-foreground">Estoque:</span>
                   <span className={`font-medium ${book.quantidade > 0 ? 'text-success' : 'text-destructive'}`}>
                     {book.quantidade} unidades
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-muted-foreground">Status:</span>
+                  <span className={`font-medium ${book.disponivel ? 'text-success' : 'text-destructive'}`}>
+                    {book.disponivel ? 'Disponível' : 'Indisponível'}
                   </span>
                 </div>
               </div>

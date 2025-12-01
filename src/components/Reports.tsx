@@ -34,8 +34,8 @@ export const Reports = () => {
     }
   };
 
-  const activeLoans = loans.filter(loan => !loan.data_devolucao);
-  const returnedLoans = loans.filter(loan => loan.data_devolucao);
+  const activeLoans = loans.filter(loan => !loan.devolvido);
+  const returnedLoans = loans.filter(loan => loan.devolvido);
 
   const booksByAuthor = books.reduce((acc, book) => {
     acc[book.autor] = (acc[book.autor] || 0) + book.quantidade;
@@ -48,7 +48,7 @@ export const Reports = () => {
 
   const lowStockBooks = books.filter(book => book.quantidade <= 2);
   const topClients = clients
-    .sort((a, b) => b.creditos - a.creditos)
+    .sort((a, b) => b.id - a.id) // Ordenar por ID como alternativa
     .slice(0, 5);
 
   if (loading) {
@@ -144,7 +144,7 @@ export const Reports = () => {
                   <p className="text-sm text-muted-foreground">{book.autor}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium">{book.creditos} créditos</p>
+                  <p className="text-sm font-medium">ISBN: {book.isbn}</p>
                   <p className={`text-sm ${book.quantidade > 0 ? 'text-success' : 'text-destructive'}`}>
                     {book.quantidade} em estoque
                   </p>
@@ -168,9 +168,9 @@ export const Reports = () => {
                   <p className="text-sm text-muted-foreground">{client.email}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium text-success">{client.creditos} créditos</p>
+                  <p className="text-sm font-medium text-info">{client.telefone}</p>
                   <p className="text-sm text-muted-foreground">
-                    Limite: {client.limite_creditos}
+                    {client.endereco}
                   </p>
                 </div>
               </div>
@@ -193,13 +193,13 @@ export const Reports = () => {
               activeLoans.map((loan) => (
                 <div key={loan.id} className="flex items-center justify-between p-3 bg-secondary rounded-lg">
                   <div>
-                    <p className="font-medium">{loan.cliente?.nome}</p>
-                    <p className="text-sm text-muted-foreground">{loan.livro?.titulo}</p>
+                    <p className="font-medium">{loan.cliente_nome || `Cliente #${loan.cliente_id}`}</p>
+                    <p className="text-sm text-muted-foreground">{loan.livro_titulo || `Livro #${loan.livro_id}`}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium text-warning">Ativo</p>
                     <p className="text-sm text-muted-foreground">
-                      {new Date(loan.data_emprestimo).toLocaleDateString('pt-BR')}
+                      {new Date(loan.dataEmprestimo).toLocaleDateString('pt-BR')}
                     </p>
                   </div>
                 </div>
@@ -223,13 +223,13 @@ export const Reports = () => {
               returnedLoans.slice(-10).reverse().map((loan) => (
                 <div key={loan.id} className="flex items-center justify-between p-3 bg-secondary rounded-lg">
                   <div>
-                    <p className="font-medium">{loan.cliente?.nome}</p>
-                    <p className="text-sm text-muted-foreground">{loan.livro?.titulo}</p>
+                    <p className="font-medium">{loan.cliente_nome || `Cliente #${loan.cliente_id}`}</p>
+                    <p className="text-sm text-muted-foreground">{loan.livro_titulo || `Livro #${loan.livro_id}`}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium text-success">Devolvido</p>
                     <p className="text-sm text-muted-foreground">
-                      {loan.data_devolucao && new Date(loan.data_devolucao).toLocaleDateString('pt-BR')}
+                      {loan.dataDevolucaoReal && new Date(loan.dataDevolucaoReal).toLocaleDateString('pt-BR')}
                     </p>
                   </div>
                 </div>
@@ -277,7 +277,7 @@ export const Reports = () => {
         </Card>
 
         <Card className="p-6">
-          <h3 className="text-lg font-semibold mb-4">Top Clientes por Créditos</h3>
+          <h3 className="text-lg font-semibold mb-4">Top Clientes por ID</h3>
           <div className="space-y-3">
             {topClients.map((client, index) => (
               <div key={client.id} className="flex items-center justify-between">
@@ -287,7 +287,7 @@ export const Reports = () => {
                   </span>
                   <span className="text-sm">{client.nome}</span>
                 </div>
-                <Badge variant="outline">{client.creditos} créditos</Badge>
+                <Badge variant="outline">ID: {client.id}</Badge>
               </div>
             ))}
           </div>

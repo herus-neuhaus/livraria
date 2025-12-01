@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,77 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { useToast } from '@/hooks/use-toast';
 import { Client, NewClient } from '@/types/library';
 import { getClients, createClient, updateClient, deleteClient } from '@/services/api';
-import { Plus, Edit, Trash2, Users, Search, CreditCard, Phone, Mail } from 'lucide-react';
+import { Plus, Edit, Trash2, Users, Search, Phone, Mail, MapPin } from 'lucide-react';
+
+// Componente do formulário separado para evitar recriações
+const ClientForm = ({ 
+  formData, 
+  setFormData, 
+  onSubmit, 
+  onCancel, 
+  isEditing 
+}: {
+  formData: NewClient;
+  setFormData: (data: NewClient) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onCancel: () => void;
+  isEditing: boolean;
+}) => (
+  <form onSubmit={onSubmit} className="space-y-4">
+    <div className="space-y-2">
+      <Label htmlFor="nome">Nome Completo</Label>
+      <Input
+        id="nome"
+        value={formData.nome}
+        onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+        required
+      />
+    </div>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
+          type="email"
+          value={formData.email}
+          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+          required
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="telefone">Telefone</Label>
+        <Input
+          id="telefone"
+          value={formData.telefone}
+          onChange={(e) => setFormData({ ...formData, telefone: e.target.value })}
+          required
+        />
+      </div>
+    </div>
+    <div className="space-y-2">
+      <Label htmlFor="endereco">Endereço</Label>
+      <Input
+        id="endereco"
+        value={formData.endereco}
+        onChange={(e) => setFormData({ ...formData, endereco: e.target.value })}
+        placeholder="Rua, número, bairro, cidade - estado"
+        required
+      />
+    </div>
+    <div className="flex justify-end space-x-2 pt-4">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onCancel}
+      >
+        Cancelar
+      </Button>
+      <Button type="submit">
+        {isEditing ? 'Atualizar' : 'Criar'} Cliente
+      </Button>
+    </div>
+  </form>
+);
 
 export const Clients = () => {
   const [clients, setClients] = useState<Client[]>([]);
@@ -19,8 +89,7 @@ export const Clients = () => {
     nome: '',
     email: '',
     telefone: '',
-    creditos: 0,
-    limite_creditos: 0
+    endereco: ''
   });
   const { toast } = useToast();
 
@@ -28,7 +97,7 @@ export const Clients = () => {
     loadClients();
   }, []);
 
-  const loadClients = async () => {
+  const loadClients = useCallback(async () => {
     try {
       setLoading(true);
       const data = await getClients();
@@ -42,9 +111,9 @@ export const Clients = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       if (editingClient) {
@@ -61,7 +130,7 @@ export const Clients = () => {
         });
       }
       
-      setFormData({ nome: '', email: '', telefone: '', creditos: 0, limite_creditos: 0 });
+      setFormData({ nome: '', email: '', telefone: '', endereco: '' });
       setEditingClient(null);
       setIsCreateDialogOpen(false);
       loadClients();
@@ -72,9 +141,9 @@ export const Clients = () => {
         variant: "destructive"
       });
     }
-  };
+  }, [editingClient, formData, toast, loadClients]);
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = useCallback(async (id: number) => {
     if (confirm('Tem certeza que deseja excluir este cliente?')) {
       try {
         await deleteClient(id);
@@ -91,96 +160,29 @@ export const Clients = () => {
         });
       }
     }
-  };
+  }, [toast, loadClients]);
 
-  const handleEdit = (client: Client) => {
+  const handleEdit = useCallback((client: Client) => {
     setEditingClient(client);
     setFormData({
       nome: client.nome,
       email: client.email,
       telefone: client.telefone,
-      creditos: client.creditos,
-      limite_creditos: client.limite_creditos
+      endereco: client.endereco
     });
     setIsCreateDialogOpen(true);
-  };
+  }, []);
+
+  const handleCancel = useCallback(() => {
+    setIsCreateDialogOpen(false);
+    setEditingClient(null);
+    setFormData({ nome: '', email: '', telefone: '', endereco: '' });
+  }, []);
 
   const filteredClients = clients.filter(client =>
     client.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    client.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const ClientForm = () => (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="nome">Nome Completo</Label>
-        <Input
-          id="nome"
-          value={formData.nome}
-          onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
-          required
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="telefone">Telefone</Label>
-          <Input
-            id="telefone"
-            value={formData.telefone}
-            onChange={(e) => setFormData({ ...formData, telefone: e.target.value })}
-            required
-          />
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="creditos">Créditos Iniciais</Label>
-          <Input
-            id="creditos"
-            type="number"
-            value={formData.creditos}
-            onChange={(e) => setFormData({ ...formData, creditos: parseInt(e.target.value) || 0 })}
-            required
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="limite_creditos">Limite de Créditos</Label>
-          <Input
-            id="limite_creditos"
-            type="number"
-            value={formData.limite_creditos}
-            onChange={(e) => setFormData({ ...formData, limite_creditos: parseInt(e.target.value) || 0 })}
-            required
-          />
-        </div>
-      </div>
-      <div className="flex justify-end space-x-2 pt-4">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setIsCreateDialogOpen(false);
-            setEditingClient(null);
-            setFormData({ nome: '', email: '', telefone: '', creditos: 0, limite_creditos: 0 });
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button type="submit">
-          {editingClient ? 'Atualizar' : 'Criar'} Cliente
-        </Button>
-      </div>
-    </form>
+    client.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    client.endereco.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -205,7 +207,13 @@ export const Clients = () => {
                 {editingClient ? 'Editar Cliente' : 'Criar Novo Cliente'}
               </DialogTitle>
             </DialogHeader>
-            <ClientForm />
+            <ClientForm
+              formData={formData}
+              setFormData={setFormData}
+              onSubmit={handleSubmit}
+              onCancel={handleCancel}
+              isEditing={!!editingClient}
+            />
           </DialogContent>
         </Dialog>
       </div>
@@ -213,7 +221,7 @@ export const Clients = () => {
       <div className="flex items-center space-x-2">
         <Search className="h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Buscar por nome ou email..."
+          placeholder="Buscar por nome, email ou endereço..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="max-w-sm"
@@ -255,16 +263,9 @@ export const Clients = () => {
                   <Phone className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm">{client.telefone}</span>
                 </div>
-                <div className="flex items-center justify-between p-3 bg-secondary rounded-lg">
-                  <div className="flex items-center space-x-2">
-                    <CreditCard className="h-4 w-4 text-success" />
-                    <span className="text-sm text-muted-foreground">Créditos:</span>
-                  </div>
-                  <span className="font-medium text-success">{client.creditos}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Limite:</span>
-                  <span className="font-medium">{client.limite_creditos}</span>
+                <div className="flex items-center space-x-2">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm text-muted-foreground">{client.endereco}</span>
                 </div>
               </div>
 

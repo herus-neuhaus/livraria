@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -8,7 +8,121 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Book, Client, Loan, NewLoan } from '@/types/library';
 import { getBooks, getClients, getLoans, createLoan, returnLoan } from '@/services/api';
-import { Plus, RotateCcw, FileText, Calendar, User, BookOpen, CreditCard } from 'lucide-react';
+import { Plus, RotateCcw, FileText, Calendar, User, BookOpen } from 'lucide-react';
+
+// Componente do formulário separado para evitar recriações
+const LoanForm = ({ 
+  formData, 
+  setFormData, 
+  onSubmit, 
+  onCancel, 
+  clients, 
+  availableBooks 
+}: {
+  formData: NewLoan;
+  setFormData: (data: NewLoan) => void;
+  onSubmit: (e: React.FormEvent) => void;
+  onCancel: () => void;
+  clients: Client[];
+  availableBooks: Book[];
+}) => {
+  const selectedClient = clients.find(c => c.id === formData.cliente_id);
+  const selectedBook = availableBooks.find(b => b.id === formData.livro_id);
+  
+  const canCreateLoan = selectedClient && selectedBook && formData.dataDevolucaoPrevista;
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label htmlFor="cliente">Cliente</Label>
+        <Select 
+          value={formData.cliente_id.toString()} 
+          onValueChange={(value) => setFormData({ ...formData, cliente_id: parseInt(value) })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione um cliente" />
+          </SelectTrigger>
+          <SelectContent>
+            {clients.map((client) => (
+              <SelectItem key={client.id} value={client.id.toString()}>
+                {client.nome} - {client.email}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="livro">Livro</Label>
+        <Select 
+          value={formData.livro_id.toString()} 
+          onValueChange={(value) => setFormData({ ...formData, livro_id: parseInt(value) })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Selecione um livro" />
+          </SelectTrigger>
+          <SelectContent>
+            {availableBooks.map((book) => (
+              <SelectItem key={book.id} value={book.id.toString()}>
+                {book.titulo} - {book.autor} ({book.quantidade} disponível)
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="dataDevolucaoPrevista">Data de Devolução Prevista</Label>
+        <input
+          type="date"
+          id="dataDevolucaoPrevista"
+          value={formData.dataDevolucaoPrevista}
+          onChange={(e) => setFormData({ ...formData, dataDevolucaoPrevista: e.target.value })}
+          min={new Date().toISOString().split('T')[0]}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          required
+        />
+      </div>
+
+      {selectedClient && selectedBook && (
+        <div className="p-4 bg-secondary rounded-lg space-y-2">
+          <h4 className="font-medium">Resumo do Empréstimo</h4>
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span>Cliente:</span>
+              <span>{selectedClient.nome}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Livro:</span>
+              <span>{selectedBook.titulo}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Autor:</span>
+              <span>{selectedBook.autor}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Estoque disponível:</span>
+              <span className="font-medium">{selectedBook.quantidade} unidades</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end space-x-2 pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+        >
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={!canCreateLoan}>
+          Realizar Empréstimo
+        </Button>
+      </div>
+    </form>
+  );
+};
 
 export const Loans = () => {
   const [loans, setLoans] = useState<Loan[]>([]);
@@ -17,8 +131,9 @@ export const Loans = () => {
   const [loading, setLoading] = useState(true);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [formData, setFormData] = useState<NewLoan>({
-    id_cliente: 0,
-    id_livro: 0
+    livro_id: 0,
+    cliente_id: 0,
+    dataDevolucaoPrevista: ''
   });
   const { toast } = useToast();
 
@@ -26,7 +141,7 @@ export const Loans = () => {
     loadData();
   }, []);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const [loansData, booksData, clientsData] = await Promise.all([
@@ -46,9 +161,9 @@ export const Loans = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [toast]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await createLoan(formData);
@@ -57,7 +172,7 @@ export const Loans = () => {
         description: "Empréstimo realizado com sucesso"
       });
       
-      setFormData({ id_cliente: 0, id_livro: 0 });
+      setFormData({ livro_id: 0, cliente_id: 0, dataDevolucaoPrevista: '' });
       setIsCreateDialogOpen(false);
       loadData();
     } catch (error: any) {
@@ -67,9 +182,9 @@ export const Loans = () => {
         variant: "destructive"
       });
     }
-  };
+  }, [formData, toast, loadData]);
 
-  const handleReturn = async (loanId: number) => {
+  const handleReturn = useCallback(async (loanId: number) => {
     try {
       await returnLoan(loanId);
       toast({
@@ -84,108 +199,16 @@ export const Loans = () => {
         variant: "destructive"
       });
     }
-  };
+  }, [toast, loadData]);
 
-  const availableBooks = books.filter(book => book.quantidade > 0);
-  const activeLoans = loans.filter(loan => !loan.data_devolucao);
-  const returnedLoans = loans.filter(loan => loan.data_devolucao);
+  const handleCancel = useCallback(() => {
+    setIsCreateDialogOpen(false);
+    setFormData({ livro_id: 0, cliente_id: 0, dataDevolucaoPrevista: '' });
+  }, []);
 
-  const LoanForm = () => {
-    const selectedClient = clients.find(c => c.id === formData.id_cliente);
-    const selectedBook = books.find(b => b.id === formData.id_livro);
-    
-    const canCreateLoan = selectedClient && selectedBook && 
-      selectedClient.creditos >= selectedBook.creditos;
-
-    return (
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="cliente">Cliente</Label>
-          <Select 
-            value={formData.id_cliente.toString()} 
-            onValueChange={(value) => setFormData({ ...formData, id_cliente: parseInt(value) })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione um cliente" />
-            </SelectTrigger>
-            <SelectContent>
-              {clients.map((client) => (
-                <SelectItem key={client.id} value={client.id.toString()}>
-                  {client.nome} - {client.creditos} créditos
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="livro">Livro</Label>
-          <Select 
-            value={formData.id_livro.toString()} 
-            onValueChange={(value) => setFormData({ ...formData, id_livro: parseInt(value) })}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione um livro" />
-            </SelectTrigger>
-            <SelectContent>
-              {availableBooks.map((book) => (
-                <SelectItem key={book.id} value={book.id.toString()}>
-                  {book.titulo} - {book.creditos} créditos ({book.quantidade} disponível)
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {selectedClient && selectedBook && (
-          <div className="p-4 bg-secondary rounded-lg space-y-2">
-            <h4 className="font-medium">Resumo do Empréstimo</h4>
-            <div className="space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span>Cliente:</span>
-                <span>{selectedClient.nome}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Livro:</span>
-                <span>{selectedBook.titulo}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Créditos necessários:</span>
-                <span className="font-medium">{selectedBook.creditos}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Créditos do cliente:</span>
-                <span className={selectedClient.creditos >= selectedBook.creditos ? 'text-success' : 'text-destructive'}>
-                  {selectedClient.creditos}
-                </span>
-              </div>
-            </div>
-            {!canCreateLoan && (
-              <p className="text-sm text-destructive mt-2">
-                Cliente não possui créditos suficientes!
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="flex justify-end space-x-2 pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setIsCreateDialogOpen(false);
-              setFormData({ id_cliente: 0, id_livro: 0 });
-            }}
-          >
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={!canCreateLoan}>
-            Realizar Empréstimo
-          </Button>
-        </div>
-      </form>
-    );
-  };
+  const availableBooks = books.filter(book => book.disponivel && book.quantidade > 0);
+  const activeLoans = loans.filter(loan => !loan.devolvido);
+  const returnedLoans = loans.filter(loan => loan.devolvido);
 
   const LoanCard = ({ loan, isActive }: { loan: Loan; isActive: boolean }) => (
     <Card className="p-6 hover:shadow-secondary transition-all duration-300">
@@ -206,27 +229,29 @@ export const Loans = () => {
       <div className="space-y-3 mb-4">
         <div className="flex items-center space-x-2">
           <User className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm">{loan.cliente?.nome}</span>
+          <span className="text-sm">{loan.cliente_nome || `Cliente #${loan.cliente_id}`}</span>
         </div>
         <div className="flex items-center space-x-2">
           <BookOpen className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm">{loan.livro?.titulo}</span>
-        </div>
-        <div className="flex items-center space-x-2">
-          <CreditCard className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm">{loan.livro?.creditos} créditos</span>
+          <span className="text-sm">{loan.livro_titulo || `Livro #${loan.livro_id}`}</span>
         </div>
         <div className="flex items-center space-x-2">
           <Calendar className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm">
-            Empréstimo: {new Date(loan.data_emprestimo).toLocaleDateString('pt-BR')}
+            Empréstimo: {new Date(loan.dataEmprestimo).toLocaleDateString('pt-BR')}
           </span>
         </div>
-        {loan.data_devolucao && (
+        <div className="flex items-center space-x-2">
+          <Calendar className="h-4 w-4 text-warning" />
+          <span className="text-sm text-warning">
+            Devolução prevista: {new Date(loan.dataDevolucaoPrevista).toLocaleDateString('pt-BR')}
+          </span>
+        </div>
+        {loan.dataDevolucaoReal && (
           <div className="flex items-center space-x-2">
             <Calendar className="h-4 w-4 text-success" />
             <span className="text-sm text-success">
-              Devolução: {new Date(loan.data_devolucao).toLocaleDateString('pt-BR')}
+              Devolução: {new Date(loan.dataDevolucaoReal).toLocaleDateString('pt-BR')}
             </span>
           </div>
         )}
@@ -266,7 +291,14 @@ export const Loans = () => {
             <DialogHeader>
               <DialogTitle>Realizar Empréstimo</DialogTitle>
             </DialogHeader>
-            <LoanForm />
+            <LoanForm
+              formData={formData}
+              setFormData={setFormData}
+              onSubmit={handleSubmit}
+              onCancel={handleCancel}
+              clients={clients}
+              availableBooks={availableBooks}
+            />
           </DialogContent>
         </Dialog>
       </div>
